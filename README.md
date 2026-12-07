@@ -163,6 +163,8 @@ python -m pip install -r requirements.txt
 
 The dependency manifest lists the direct packages required by the code. Exact original package versions were not captured; this is not a tested lockfile. Record the resolved versions (for example, with `python -m pip freeze`) and hardware for new runs. The full notebook uses Colab-provided helpers; standalone training does not require Google Colab.
 
+**Mandatory Google Colab prerequisite:** Before running `CAP6614_Project_Group10_FV.ipynb`, download [tabddpm_generator.py](https://github.com/leofab701/SYNTHETIC_DATA/blob/main/tabddpm_generator.py) from this repository and upload it to the Colab runtime's working directory (normally `/content/`). Opening the notebook alone does not make this Python module available. Alternatively, clone the complete repository and change into its directory as described below. The module must be available before executing the Leonardo Block. Re-upload it after a runtime reset if necessary.
+
 **Data preparation:** Internet access is needed for `fetch_ucirepo(id=891)`, which retrieves the public UCI CDC Diabetes Health Indicators dataset. The notebook concatenates its targets and features, then samples 1,000 rows with random_state=42. No local dataset files are required.
 
 **Pretrained models and checkpoints:** No pretrained model is required. All learned generators train from the supplied data. TabDDPM creates its own dataset/schema/configuration-specific checkpoints and resumes from compatible local checkpoints when available. Start with an empty checkpoint directory for fresh training. No historical checkpoint is included.
@@ -208,7 +210,26 @@ For the project training configuration, change `epochs=2` to `epochs=100`, subje
 
 ### B. Full group notebook (main experiments)
 
-In Google Colab, select a GPU runtime and open `CAP6614_Project_Group10_FV.ipynb`. In a setup cell run:
+In Google Colab, select a GPU runtime and open `CAP6614_Project_Group10_FV.ipynb`.
+
+**Important: Upload `tabddpm_generator.py` before running the notebook.** The notebook imports this standalone module; without it, the Leonardo Block cannot run.
+
+#### Option 1 — Manual upload
+
+1. Download [tabddpm_generator.py](https://github.com/leofab701/SYNTHETIC_DATA/blob/main/tabddpm_generator.py) using GitHub's download raw file option, and download [requirements.txt](https://github.com/leofab701/SYNTHETIC_DATA/blob/main/requirements.txt).
+2. In Colab, open the Files panel (folder icon on the left) and upload both files to `/content/` using the upload button. Keep their original filenames.
+3. Run the following in a new setup cell **before** running the notebook's existing cells:
+
+```python
+%cd /content
+%pip install -r requirements.txt
+from pathlib import Path
+assert Path("tabddpm_generator.py").is_file(), "Upload tabddpm_generator.py before running the notebook."
+```
+
+#### Option 2 — Clone the complete repository
+
+Instead of manually uploading the files, run this setup cell:
 
 ```python
 !git clone https://github.com/leofab701/SYNTHETIC_DATA.git
@@ -216,7 +237,9 @@ In Google Colab, select a GPU runtime and open `CAP6614_Project_Group10_FV.ipynb
 %pip install -r requirements.txt
 ```
 
-If opening a notebook from an already cloned repository, skip the clone and ensure the working directory contains `tabddpm_generator.py`. Restart the runtime if requested after package installation, and restore the working directory.
+Cloning provides both required files automatically. If already cloned, skip the clone command and change to the existing repository directory. Restart the runtime if requested after installation, restore the working directory, and verify that `tabddpm_generator.py` is still present. Colab runtime storage is temporary; if the files are lost, upload them again or re-clone.
+
+#### Run the experiment
 
 1. Skip the optional linting cell and redundant package-installation cell if dependencies are already installed.
 2. Run Imports, Leonardo, Thomas, Scott, Full Assembly, and Agnes definitions in notebook order. The standalone TabDDPM import uses an alias to avoid recursive wrapper calls. Google Drive mounting is optional.
