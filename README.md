@@ -55,7 +55,7 @@ For categorical feature $j$ with $K_j$ states, forward diffusion mixes the origi
 
 $$
 q(x_t^{(j)}\mid x_0^{(j)})
-=\operatorname{Cat}\left(\bar\alpha_t\operatorname{onehot}(x_0^{(j)})+
+=\mathrm{Cat}\left(\bar\alpha_t\mathrm{onehot}(x_0^{(j)})+
 \frac{1-\bar\alpha_t}{K_j}\mathbf 1\right).
 $$
 
