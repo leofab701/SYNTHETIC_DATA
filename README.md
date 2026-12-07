@@ -34,31 +34,32 @@ SYNTHETIC_DATA/
 
 `StandardScaler` is fitted to the input DataFrame's numerical columns. Categorical attributes are encoded using `OrdinalEncoder`; the fitted encoder and scaler are used to reconstruct output columns after sampling. The standalone module accepts either clean or externally corrupted input, and does **not** introduce dataset corruption itself.
 
-For a standardized continuous feature vector \(x_0\), Gaussian forward diffusion samples
+For a standardized continuous feature vector $x_0$, Gaussian forward diffusion samples
 
-\[
-q(x_t\mid x_0)=\mathcal N\big(\sqrt{\bar\alpha_t}x_0,(1-\bar\alpha_t)I\big),
-\qquad
-x_t=\sqrt{\bar\alpha_t}x_0+\sqrt{1-\bar\alpha_t}\,\varepsilon,
-\]
+$$
+\begin{aligned}
+q(x_t\mid x_0)&=\mathcal N\big(\sqrt{\bar\alpha_t}x_0,(1-\bar\alpha_t)I\big),\\
+x_t&=\sqrt{\bar\alpha_t}x_0+\sqrt{1-\bar\alpha_t}\,\varepsilon,
+\end{aligned}
+$$
 
-where \(\varepsilon\sim\mathcal N(0,I)\), \(\alpha_t=1-\beta_t\), and \(\bar\alpha_t=\prod_{s=1}^t\alpha_s\). The implementation uses a **cosine noise schedule** with **1,000 timesteps by default**. The numerical denoiser predicts the injected noise and is trained using mean squared error:
+where $\varepsilon\sim\mathcal N(0,I)$, $\alpha_t=1-\beta_t$, and $\bar\alpha_t=\prod_{s=1}^t\alpha_s$. The implementation uses a **cosine noise schedule** with **1,000 timesteps by default**. The numerical denoiser predicts the injected noise and is trained using mean squared error:
 
-\[
+$$
 \mathcal L_{\mathrm{num}}=\mathbb E\big[\|\varepsilon-\varepsilon_\theta(x_t,t)\|_2^2\big].
-\]
+$$
 
 ### 2. Categorical multinomial diffusion
 
-For categorical feature \(j\) with \(K_j\) states, forward diffusion mixes the original one-hot category with a uniform categorical distribution:
+For categorical feature $j$ with $K_j$ states, forward diffusion mixes the original one-hot category with a uniform categorical distribution:
 
-\[
+$$
 q(x_t^{(j)}\mid x_0^{(j)})
 =\operatorname{Cat}\left(\bar\alpha_t\operatorname{onehot}(x_0^{(j)})+
 \frac{1-\bar\alpha_t}{K_j}\mathbf 1\right).
-\]
+$$
 
-The categorical pathway uses a log-one-hot representation internally. The network predicts **categorical logits** grouped by feature, and per-feature log-softmax produces estimated original-category distributions. The reverse process uses the known transition kernels to obtain categorical reverse distributions. The training loss implements a **stochastic variational-bound formulation**: a KL-divergence term for timesteps above zero, a reconstruction/negative-log-likelihood term at timestep zero, and a prior term. The code includes a branch-specific categorical loss implementation designed to avoid invalid unused backward branches at \(t=0\).
+The categorical pathway uses a log-one-hot representation internally. The network predicts **categorical logits** grouped by feature, and per-feature log-softmax produces estimated original-category distributions. The reverse process uses the known transition kernels to obtain categorical reverse distributions. The training loss implements a **stochastic variational-bound formulation**: a KL-divergence term for timesteps above zero, a reconstruction/negative-log-likelihood term at timestep zero, and a prior term. The code includes a branch-specific categorical loss implementation designed to avoid invalid unused backward branches at $t=0$.
 
 ### 3. Denoising architecture and synthesis
 
@@ -66,9 +67,9 @@ The standalone `tabddpm_generator.py` implementation uses a time-conditioned MLP
 
 The combined objective is
 
-\[
+$$
 \mathcal L=\mathcal L_{\mathrm{num}}+\mathcal L_{\mathrm{cat}}.
-\]
+$$
 
 Training uses AdamW (default learning rate `0.001`, weight decay `0.0`, batch size `256`, seed `42`, and `100` epochs in the notebook). Synthetic data are drawn through stochastic reverse diffusion, then numerical columns are inverse-scaled and categorical columns inverse-encoded. **The generator deliberately does not clip, round, repair, or score synthetic outputs.** This preserves generated anomalies for downstream assessment.
 
