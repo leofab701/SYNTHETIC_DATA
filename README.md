@@ -25,6 +25,9 @@ The project uses the **CDC Diabetes Health Indicators** dataset (UCI Machine Lea
 SYNTHETIC_DATA/
 ├── CAP6614_Project_Group10_FV.ipynb   # Team pipeline and experiment configuration
 ├── tabddpm_generator.py             # Standalone TabDDPM trainer and sampler
+├── requirements.txt                # Direct Python dependencies
+├── LICENSES/TabDDPM-MIT.txt         # Upstream license notice
+├── .gitignore                      # Excludes local data and generated artifacts
 └── README.md                        # Project documentation
 ```
 
@@ -86,43 +89,83 @@ The surrounding notebook separates **dataset loading and corruption injection (T
 
 ## Experimental design
 
-The team notebook defines the following **configured** experiments; configuration does not itself establish that runs completed successfully.
+The team notebook contains two explicitly distinguished experiment profiles. The original checked-in configuration remains the default; the optional report profile was reconstructed from the final report's Results section, Table 1, Table 2, and Section 5.2. The original execution logs are not committed, so the reconstruction is not a verified copy of the historical run configuration.
 
-| Dimension | Notebook configuration |
+| Dimension | Configuration |
 |---|---|
-| Dataset | UCI ID `891`, with the evaluation runner sampling 1,000 records (`random_state=42`) |
+| Dataset | UCI ID 891; 1,000-record sample (random_state=42) |
 | Corruption levels | 0%, 5%, 10%, 15%, 20%, 25% |
-| Active corruption mechanisms | Single-row random valid-value substitution; whole-row random valid-value substitution; per-cell default-value substitution |
-| Active generators | Original-data resampling, Fast CTGAN, Fast TVAE, TabDDPM |
-| Synthetic records per evaluation run | 500 |
+| Generated records per evaluation | 500 |
 | Repetitions | 2 |
-| Evaluator | Isolation Forest trained on clean reference data; metric is fraction predicted anomalous |
+| Evaluator | Isolation Forest (contamination="auto", random_state=42), fitted once on clean sample |
+| Metric | Fraction of generated records predicted anomalous |
 
-The runner reuses one corrupted table across generators for the same repetition/mechanism/level combination. Its configured design comprises **144 generator-level runs** (2 repetitions × 3 mechanisms × 6 levels × 4 generators), before accounting for failures. The notebook contains other generator and corruptor definitions that are currently commented out of the active evaluation configuration.
+| Profile | Generators | Corruptors | Configured runs |
+|---|---|---|---:|
+| `checked_in_144` (default) | Original, Fast CTGAN, Fast TVAE, TabDDPM | Single-row random value; whole-row random value; per-cell default value | 144 |
+| `report_252_reconstructed` | Original, CTGAN, Fast CTGAN, TVAE, Fast TVAE, CopulaGAN, TabDDPM | Single-row random value; per-cell random value; single-row default value | 252 |
 
-The **500 synthetic rows per evaluation run** should not be confused with the separately defined TabDDPM integration test, which requests **5,000** rows after applying 10% single-row random-valid-value corruption. In the checked-in notebook, that integration test is defined as a function; it is not invoked in the saved cells.
+The runner seeds Python's random generator with a string combining repetition, corruptor name and corruption level name, corrupts once, and supplies the same corrupted table to every generator. Original resampling uses NumPy's default_rng(4). TabDDPM training uses seed 42; the standalone sampler accepts an optional inference seed. The notebook does not explicitly seed every comparison model, so exact numerical repeatability across environments is not guaranteed.
 
-### Results and reporting status
+### Model configurations in the committed code
 
-**No completed quantitative evaluation results are committed in the current repository.** The checked-in notebook includes code to write `results.csv` and `results_summary.csv`, but neither file is present in the repository, and its evaluation cell has no saved output. Consequently, the repository does **not** yet support claims that TabDDPM outperforms the baselines, decreases the anomaly rate, or is robust to a specified level of corruption.
+| Generator | Settings |
+|---|---|
+| Original | Direct resampling without training |
+| CTGAN | 300 epochs; other library defaults |
+| Fast CTGAN | 2 epochs; embedding 32; generator/discriminator (32,32); batch 100; pac 10 |
+| TVAE | 300 epochs; embedding 128; compression/decompression (128,128) |
+| Fast TVAE | 2 epochs; embedding 32; compression/decompression (32,32) |
+| CopulaGAN | 500 epochs; enforce min/max; no rounding; other library defaults |
+| TabDDPM | 100 epochs; batch 256; AdamW lr 0.001, weight decay 0; 1,000 cosine steps; hidden layers (256,256); time embedding 128; dropout 0; sample batch 100; seed 42 |
 
-After a successful run, report at least:
+The notebook infers TabDDPM numerical feature roles from the input data unless explicitly supplied. The intended BRFSS roles are BMI, MentHlth, and PhysHlth as numerical, and the remaining 19 as categorical. The standalone example supplies these roles explicitly.
 
-- Anomaly-rate mean and standard deviation by generator, corruption type, and corruption level.
-- The number of successful and failed runs (the runner records `has_error`).
-- Training curves from `training_losses.csv`, alongside training configuration and checkpoint identity.
-- The limitations of Isolation Forest anomaly rate as a proxy for synthetic-data fidelity; it is not a comprehensive utility, privacy, or clinical-validity assessment.
+### Reported results
+
+The final project report, *Investigating Error Propagation of Synthetic Data Generation* (CAP6614 Group 10, University of Central Florida), reports the following mean anomaly rates in Table 1 (36 runs listed per generator):
+
+| Generator | Reported anomaly rate |
+|---|---:|
+| Original | 31.09% |
+| CTGAN | 35.82% |
+| Fast CTGAN | 65.71% |
+| TVAE | 5.10% |
+| Fast TVAE | 13.33% |
+| CopulaGAN | 51.48% |
+| TabDDPM | 69.13% |
+
+The report finds no universal linear relationship between input corruption and output anomaly rate. Isolation Forest anomaly rates indicate distributional deviation, not directly verified error rates, clinical validity, or overall synthetic-data utility.
+
+**Reproducibility disclosure:** The report's abstract and Methodology describe 144 runs, whereas its Results and Conclusion describe 252. Its corruption labels and some hyperparameters also differ from the checked-in notebook (for example, CopulaGAN is 500 epochs in code). The table above transcribes the report, not a new execution or independently verified benchmark. No historical results CSVs, environment lockfile, or checkpoints are committed. The optional profile enables a comparable sweep but does not guarantee reproduction of the reported values.
+
+### Expected output files
+
+- `results.csv`: run, repetition, generator, corruptor, corruption_level, evaluator, anomaly_level, has_error.
+- `results_summary.csv`: mean and standard deviation of successful runs grouped by generator, corruptor and corruption probability.
+- `production_tabddpm_runs/`: dataset-specific training checkpoints and training_losses.csv.
+- `synthetic_outputs/`: generated TabDDPM CSV files.
+- Notebook plots: anomaly rate by corruption level/type, generator comparison, and heatmap.
+
+The separate TabDDPM integration test defines a 5,000-row generation after 10% single-row random-value corruption. It is not part of the 500-row evaluation sweep and is not invoked automatically.
 
 ## Reproducibility
 
-### Requirements
+### Requirements and installation
 
-- Python 3.10+ recommended (the project was developed in Google Colab).
-- A CUDA-enabled GPU is recommended for TabDDPM training; CPU execution is supported but can be slow.
-- Core standalone generator packages: `torch`, `numpy`, `pandas`, `scikit-learn`.
-- For the **full notebook**: `ucimlrepo`, `ctgan`, `sdv`, `matplotlib`, `seaborn`, `scipy`, `google-colab`, and optionally `colablinter` and `ruff`.
+Python 3.10+ is recommended. Use Google Colab with a GPU runtime for the full notebook; CUDA is recommended for TabDDPM. A CPU is supported by the standalone generator but may be slow.
 
-The repository does not currently pin a tested dependency lockfile. Record package versions and hardware with each published experiment.
+```bash
+git clone https://github.com/leofab701/SYNTHETIC_DATA.git
+cd SYNTHETIC_DATA
+python -m pip install -r requirements.txt
+```
+
+The dependency manifest lists the direct packages required by the code. Exact original package versions were not captured; this is not a tested lockfile. Record the resolved versions (for example, with `python -m pip freeze`) and hardware for new runs. The full notebook uses Colab-provided helpers; standalone training does not require Google Colab.
+
+**Data preparation:** Internet access is needed for `fetch_ucirepo(id=891)`, which retrieves the public UCI CDC Diabetes Health Indicators dataset. The notebook concatenates its targets and features, then samples 1,000 rows with random_state=42. No local dataset files are required.
+
+**Pretrained models and checkpoints:** No pretrained model is required. All learned generators train from the supplied data. TabDDPM creates its own dataset/schema/configuration-specific checkpoints and resumes from compatible local checkpoints when available. Start with an empty checkpoint directory for fresh training. No historical checkpoint is included.
 
 ### A. Standalone TabDDPM example
 
@@ -163,29 +206,26 @@ For the project training configuration, change `epochs=2` to `epochs=100`, subje
 
 > **Checkpoint safety:** Only resume from checkpoint files you trust; PyTorch checkpoint deserialization may execute unsafe pickle content.
 
-### B. Full group notebook
+### B. Full group notebook (main experiments)
 
-1. Open `CAP6614_Project_Group10_FV.ipynb` in Google Colab and make `tabddpm_generator.py` available in its current working directory (typically `/content`).
-2. Install the notebook dependencies and select a GPU runtime when available.
-3. **Correct the import issue in the checked-in Leonardo block before running it.** Replace:
+In Google Colab, select a GPU runtime and open `CAP6614_Project_Group10_FV.ipynb`. In a setup cell run:
 
-   ```python
-   from train_tab_ddpm_generator import train_tab_ddpm_generator
-   ```
+```python
+!git clone https://github.com/leofab701/SYNTHETIC_DATA.git
+%cd SYNTHETIC_DATA
+%pip install -r requirements.txt
+```
 
-   with:
+If opening a notebook from an already cloned repository, skip the clone and ensure the working directory contains `tabddpm_generator.py`. Restart the runtime if requested after package installation, and restore the working directory.
 
-   ```python
-   from tabddpm_generator import train_tab_ddpm_generator as train_standalone_tabddpm
-   ```
+1. Skip the optional linting cell and redundant package-installation cell if dependencies are already installed.
+2. Run Imports, Leonardo, Thomas, Scott, Full Assembly, and Agnes definitions in notebook order. The standalone TabDDPM import uses an alias to avoid recursive wrapper calls. Google Drive mounting is optional.
+3. In the Agnes evaluation cell, select `EXPERIMENT_PROFILE = "checked_in_144"` for the original checked-in sweep, or `"report_252_reconstructed"` to run the separately documented report-style sweep.
+4. For a quick end-to-end smoke test, set `TABDDPM_EPOCHS = 2` before training and reduce the runner's levels, repetitions and generator list before execution. Do not compare smoke-test numbers with the final report.
+5. Set `RUN_FULL_EVALUATION = True` to run the selected sweep. Save the results CSVs, generated records and checkpoint directories outside the ephemeral runtime.
+6. Check `has_error` before interpreting comparisons. Re-run failed conditions after identifying the cause. The full sweep is computationally expensive; a GPU and sufficient runtime are recommended.
 
-   Then update the call **inside the notebook's wrapper function** from `sampler = train_tab_ddpm_generator(...)` to `sampler = train_standalone_tabddpm(...)`. This avoids both the missing-module error and accidental self-recursion because the wrapper is also named `train_tab_ddpm_generator`.
-4. Run the data-loading, corruption, generator, and runner definitions in notebook order.
-5. Review the `generator_trainers`, `corruptors`, `corruption_levels`, `repetitions`, and `RUN_FULL_EVALUATION` settings before starting the costly experiment sweep. As committed, `RUN_FULL_EVALUATION = True`.
-6. Save the emitted `results.csv`, `results_summary.csv`, synthetic CSVs, checkpoint directories, and training-loss logs outside the ephemeral Colab runtime. The notebook's results-saving function attempts to download the two results CSVs.
-7. Inspect `has_error` before calculating or interpreting performance comparisons. Re-run failed conditions after identifying the cause; do not silently discard them.
-
-**Reproducibility caution:** The configured runner fits generators on a 1,000-record subsample of the fetched data. Do not describe those results as full-dataset TabDDPM experiments. The notebook's saved output currently shows an import failure in the TabDDPM integration block, so a clean end-to-end run of the checked-in version has **not** been demonstrated.
+The import correction and report-profile option were added for submission. No new full training/evaluation sweep has been performed to verify the patched notebook.
 
 ## Limitations
 
@@ -195,11 +235,17 @@ For the project training configuration, change `epochs=2` to `epochs=100`, subje
 - The runner's anomaly fraction depends on the clean reference distribution, Isolation Forest settings, and sample size; it is not equivalent to overall synthetic-data quality.
 - Training and sampling time increase substantially with the 1,000-step diffusion process and the number of experimental conditions.
 
-## References
+## References and third-party notices
 
 1. Kotelnikov, A., Baranchuk, D., Rubachev, I., and Babenko, A. **TabDDPM: Modelling Tabular Data with Diffusion Models.** ICML, 2023. [Paper](https://arxiv.org/abs/2209.15421) · [Authors' implementation](https://github.com/yandex-research/tab-ddpm).
 2. UCI Machine Learning Repository. **CDC Diabetes Health Indicators** (dataset ID 891). [Dataset](https://archive.ics.uci.edu/dataset/891/cdc+diabetes+health+indicators).
 
+3. Xu, L., Skoularidou, M., Cuesta-Infante, A., and Veeramachaneni, K. **Modeling Tabular Data using Conditional GAN.** NeurIPS, 2019. [Paper](https://arxiv.org/abs/1907.00503) · [CTGAN/TVAE implementation](https://github.com/sdv-dev/CTGAN).
+4. Synthetic Data Vault (SDV). [Repository](https://github.com/sdv-dev/SDV) · [CopulaGAN documentation](https://docs.sdv.dev/sdv/single-table-data/modeling/synthesizers/copulagansynthesizer).
+5. Liu, F. T., Ting, K. M., and Zhou, Z.-H. **Isolation Forest.** ICDM, 2008. [scikit-learn implementation](https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.IsolationForest.html).
+
+The upstream TabDDPM MIT copyright and license notice at the recorded reference commit are preserved in [LICENSES/TabDDPM-MIT.txt](LICENSES/TabDDPM-MIT.txt). CTGAN/TVAE, SDV, scikit-learn and other dependencies are installed as external packages, not redistributed here; their respective licenses apply. See [CTGAN license](https://github.com/sdv-dev/CTGAN/blob/main/LICENSE) and [SDV repository](https://github.com/sdv-dev/SDV) for upstream terms. No new license is asserted for the team's original code.
+
 ## Attribution
 
-CAP6614 Group 10. Refer to the team notebook for the component-level division of work. Add the team's preferred names, institution attribution, license, and citation metadata before publication.
+**CAP6614 Group 10 — University of Central Florida.** Thomas Kern, Leonardo Sandoval, Agnes Sithole, Scott Stone. Project: *Investigating Error Propagation of Synthetic Data Generation*. See the Contribution and division of responsibilities section for component-level attribution.
