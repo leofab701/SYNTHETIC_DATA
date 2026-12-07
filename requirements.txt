@@ -1,0 +1,14 @@
+# Direct runtime dependencies; original Colab versions were not recorded.
+# Install in a fresh Python 3.10+ environment or Google Colab.
+# Google Colab provides google.colab; the notebook uses its download helpers.
+numpy
+pandas
+torch
+scikit-learn
+ctgan
+sdv
+ucimlrepo
+matplotlib
+seaborn>=0.12
+scipy
+# Optional notebook linting: colablinter, ruff
