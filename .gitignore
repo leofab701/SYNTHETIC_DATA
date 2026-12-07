@@ -1,0 +1,16 @@
+__pycache__/
+.ipynb_checkpoints/
+.venv/
+.env
+.env.*
+*.pt
+*.pth
+*.ckpt
+production_tabddpm_runs/
+tabddpm_runs/
+synthetic_outputs/
+results.csv
+results_summary.csv
+training_losses.csv
+synthetic_smoke_test.csv
+data/
