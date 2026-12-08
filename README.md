@@ -98,6 +98,18 @@ Single-row random replacement modifies one randomly chosen attribute in each sel
 
 The runner seeds Python's random generator with a string combining repetition, corruptor name and corruption level name, corrupts once, and supplies the same corrupted table to every generator. Original resampling uses NumPy's default_rng(4). TabDDPM training uses seed 42; the standalone sampler accepts an optional inference seed. The notebook does not explicitly seed every comparison model, so exact numerical repeatability across environments is not guaranteed.
 
+### Generator settings
+
+| Generator | Training configuration |
+|---|---|
+| Original | Direct resampling |
+| CTGAN | 300 epochs, batch size 5,000 |
+| Fast CTGAN | 2 epochs, batch size 100, embedding dimension 32, generator/discriminator layers (32, 32) |
+| TVAE | 300 epochs, embedding dimension 128, compression/decompression layers (128, 128) |
+| Fast TVAE | 2 epochs, embedding dimension 32, compression/decompression layers (32, 32) |
+| CopulaGAN | 300 epochs, batch size 5,000, minimum/maximum enforcement enabled, rounding disabled |
+| TabDDPM | 100 epochs, batch size 256, 1,000 diffusion timesteps, hidden layers (256, 256), time embedding 128 |
+
 ### Reported results
 
 The final project report, *Investigating Error Propagation of Synthetic Data Generation* (CAP6614 Group 10, University of Central Florida), reports the following mean anomaly rates in Table 1 (36 runs listed per generator):
@@ -175,7 +187,7 @@ Cloning provides both required files automatically. If already cloned, skip the 
 
 1. Skip the optional linting cell and redundant package-installation cell if dependencies are already installed.
 2. Run Imports, Leonardo, Thomas, Scott, Full Assembly, and Agnes definitions in notebook order. The standalone TabDDPM import uses an alias to avoid recursive wrapper calls. Google Drive mounting is optional.
-3. In the Agnes evaluation cell, set `EXPERIMENT_PROFILE = "report_252_reconstructed"` to select all seven generator conditions and the three corruption mechanisms used in the final study.
+3. The Agnes evaluation cell configures all seven generator conditions, three corruption mechanisms, six corruption probabilities and two repetitions by default (252 runs).
 4. For a quick end-to-end smoke test, set `TABDDPM_EPOCHS = 2` before training and reduce the runner's levels, repetitions and generator list before execution. Do not compare smoke-test numbers with the final report.
 5. Set `RUN_FULL_EVALUATION = True` to run the selected sweep. Save the results CSVs, generated records and checkpoint directories outside the ephemeral runtime.
 6. Check `has_error` before interpreting comparisons. Re-run failed conditions after identifying the cause. The full sweep is computationally expensive; a GPU and sufficient runtime are recommended.
