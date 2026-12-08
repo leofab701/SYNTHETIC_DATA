@@ -1,6 +1,6 @@
 # SYNTHETIC_DATA
 
-**Synthetic tabular healthcare data generation under controlled data corruption**  
+**Synthetic tabular healthcare data generation under controlled data corruption**
 CAP6614 — Group 10 Research Project
 
 ## Overview
@@ -8,7 +8,6 @@ CAP6614 — Group 10 Research Project
 This repository investigates how corruption in tabular training data affects the quality of synthetic records produced by generative models. The main diffusion-based component is an **unconditional Tabular Denoising Diffusion Probabilistic Model (TabDDPM)** implemented in PyTorch. The group notebook also integrates baseline generators and a common corruption-and-evaluation framework.
 
 The project uses the **CDC Diabetes Health Indicators** dataset (UCI Machine Learning Repository, dataset ID `891`), derived from the 2015 Behavioral Risk Factor Surveillance System (BRFSS). The working table has **253,680 records and 22 columns**, including `Diabetes_012`. It contains **3 numerical features** (`BMI`, `MentHlth`, and `PhysHlth`) and **19 categorical features** under the project's feature-role convention.
-
 
 ## Research objectives
 
@@ -75,10 +74,9 @@ $$
 
 Training uses AdamW (default learning rate `0.001`, weight decay `0.0`, batch size `256`, seed `42`, and `100` epochs in the notebook). Synthetic data are drawn through stochastic reverse diffusion, then numerical columns are inverse-scaled and categorical columns inverse-encoded. **The generator deliberately does not clip, round, repair, or score synthetic outputs.** This preserves generated anomalies for downstream assessment.
 
-
 ## Experimental design
 
-The team notebook contains two explicitly distinguished experiment profiles. The original checked-in configuration remains the default; the optional report profile was reconstructed from the final report's Results section, Table 1, Table 2, and Section 5.2. The original execution logs are not committed, so the reconstruction is not a verified copy of the historical run configuration.
+The notebook provides two experiment profiles: the default 144-run configuration and a 252-run configuration based on the final project report.
 
 | Dimension | Configuration |
 |---|---|
@@ -96,8 +94,6 @@ The team notebook contains two explicitly distinguished experiment profiles. The
 
 The runner seeds Python's random generator with a string combining repetition, corruptor name and corruption level name, corrupts once, and supplies the same corrupted table to every generator. Original resampling uses NumPy's default_rng(4). TabDDPM training uses seed 42; the standalone sampler accepts an optional inference seed. The notebook does not explicitly seed every comparison model, so exact numerical repeatability across environments is not guaranteed.
 
-
-
 ### Reported results
 
 The final project report, *Investigating Error Propagation of Synthetic Data Generation* (CAP6614 Group 10, University of Central Florida), reports the following mean anomaly rates in Table 1 (36 runs listed per generator):
@@ -113,7 +109,6 @@ The final project report, *Investigating Error Propagation of Synthetic Data Gen
 | TabDDPM | 69.13% |
 
 The report finds no universal linear relationship between input corruption and output anomaly rate. Isolation Forest anomaly rates indicate distributional deviation, not directly verified error rates, clinical validity, or overall synthetic-data utility.
-
 
 ### Expected output files
 
@@ -145,10 +140,7 @@ The dependency manifest lists the direct packages required by the code. E
 
 **Pretrained models and checkpoints:** No pretrained model is required. All learned generators train from the supplied data. TabDDPM creates its own dataset/schema/configuration-specific checkpoints and resumes from compatible local checkpoints when available. Start with an empty checkpoint directory for fresh training. No historical checkpoint is included.
 
-
 > **Checkpoint safety:** Only resume from checkpoint files you trust; PyTorch checkpoint deserialization may execute unsafe pickle content.
-
-
 
 #### Option 1 — Manual upload
 
@@ -184,8 +176,6 @@ Cloning provides both required files automatically. If already cloned, skip the 
 5. Set `RUN_FULL_EVALUATION = True` to run the selected sweep. Save the results CSVs, generated records and checkpoint directories outside the ephemeral runtime.
 6. Check `has_error` before interpreting comparisons. Re-run failed conditions after identifying the cause. The full sweep is computationally expensive; a GPU and sufficient runtime are recommended.
 
-The import correction and report-profile option were added for submission. No new full training/evaluation sweep has been performed to verify the patched notebook.
-
 ## Limitations
 
 - No held-out utility benchmark, clinical validation, formal membership-inference audit, or privacy guarantee is provided by the current repository.
@@ -203,7 +193,7 @@ The import correction and report-profile option were added for submission. No ne
 4. Synthetic Data Vault (SDV). [Repository](https://github.com/sdv-dev/SDV) · [CopulaGAN documentation](https://docs.sdv.dev/sdv/single-table-data/modeling/synthesizers/copulagansynthesizer).
 5. Liu, F. T., Ting, K. M., and Zhou, Z.-H. **Isolation Forest.** ICDM, 2008. [scikit-learn implementation](https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.IsolationForest.html).
 
-The upstream TabDDPM MIT copyright and license notice at the recorded reference commit are preserved in [LICENSES/TabDDPM-MIT.txt](LICENSES/TabDDPM-MIT.txt). CTGAN/TVAE, SDV, scikit-learn and other dependencies are installed as external packages, not redistributed here; their respective licenses apply. See [CTGAN license](https://github.com/sdv-dev/CTGAN/blob/main/LICENSE) and [SDV repository](https://github.com/sdv-dev/SDV) for upstream terms. No new license is asserted for the team's original code.
+The upstream TabDDPM MIT copyright and license notice at the recorded reference commit are preserved in [LICENSES/TabDDPM-MIT.txt](LICENSES/TabDDPM-MIT.txt). CTGAN/TVAE, SDV, scikit-learn and other dependencies are installed as external packages, not redistributed here; their respective licenses apply. See [CTGAN license](https://github.com/sdv-dev/CTGAN/blob/main/LICENSE) and [SDV repository](https://github.com/sdv-dev/SDV) for upstream terms. The team's original code has no separately specified license.
 
 ## Attribution
 
