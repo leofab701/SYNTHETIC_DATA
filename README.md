@@ -76,7 +76,7 @@ Training uses AdamW (default learning rate `0.001`, weight decay `0.0`, batch si
 
 ## Experimental design
 
-The notebook provides two experiment profiles: the default 144-run configuration and a 252-run configuration based on the final project report.
+The final study evaluates seven generator conditions across three corruption mechanisms, six corruption probabilities and two repetitions, for a total of **252 experimental runs** (36 per generator condition).
 
 | Dimension | Configuration |
 |---|---|
@@ -87,10 +87,14 @@ The notebook provides two experiment profiles: the default 144-run configuration
 | Evaluator | Isolation Forest (contamination="auto", random_state=42), fitted once on clean sample |
 | Metric | Fraction of generated records predicted anomalous |
 
-| Profile | Generators | Corruptors | Configured runs |
-|---|---|---|---:|
-| `checked_in_144` (default) | Original, Fast CTGAN, Fast TVAE, TabDDPM | Single-row random value; whole-row random value; per-cell default value | 144 |
-| `report_252_reconstructed` | Original, CTGAN, Fast CTGAN, TVAE, Fast TVAE, CopulaGAN, TabDDPM | Single-row random value; per-cell random value; single-row default value | 252 |
+| Experimental factor | Configuration |
+|---|---|
+| Generator conditions (7) | Original, CTGAN, Fast CTGAN, TVAE, Fast TVAE, CopulaGAN, TabDDPM |
+| Corruption mechanisms (3) | Single-row random value; per-cell random value; single-row default value |
+| Runs per generator | 36 |
+| Total configured runs | **252** |
+
+Single-row random replacement modifies one randomly chosen attribute in each selected row; per-cell random replacement independently selects cells; single-row default replacement assigns a data-type-specific default to one randomly chosen attribute in each selected row.
 
 The runner seeds Python's random generator with a string combining repetition, corruptor name and corruption level name, corrupts once, and supplies the same corrupted table to every generator. Original resampling uses NumPy's default_rng(4). TabDDPM training uses seed 42; the standalone sampler accepts an optional inference seed. The notebook does not explicitly seed every comparison model, so exact numerical repeatability across environments is not guaranteed.
 
@@ -132,7 +136,7 @@ cd SYNTHETIC_DATA
 python -m pip install -r requirements.txt
 ```
 
-The dependency manifest lists the direct packages required by the code. E
+The dependency manifest lists the direct packages required by the code.
 
 **Mandatory Google Colab prerequisite:** Before running `CAP6614_Project_Group10_FV.ipynb`, download [tabddpm_generator.py](https://github.com/leofab701/SYNTHETIC_DATA/blob/main/tabddpm_generator.py) from this repository and upload it to the Colab runtime's working directory (normally `/content/`). Opening the notebook alone does not make this Python module available. Alternatively, clone the complete repository and change into its directory as described below. The module must be available before executing the Leonardo Block. Re-upload it after a runtime reset if necessary.
 
@@ -171,7 +175,7 @@ Cloning provides both required files automatically. If already cloned, skip the 
 
 1. Skip the optional linting cell and redundant package-installation cell if dependencies are already installed.
 2. Run Imports, Leonardo, Thomas, Scott, Full Assembly, and Agnes definitions in notebook order. The standalone TabDDPM import uses an alias to avoid recursive wrapper calls. Google Drive mounting is optional.
-3. In the Agnes evaluation cell, select `EXPERIMENT_PROFILE = "checked_in_144"` for the original checked-in sweep, or `"report_252_reconstructed"` to run the separately documented report-style sweep.
+3. In the Agnes evaluation cell, set `EXPERIMENT_PROFILE = "report_252_reconstructed"` to select all seven generator conditions and the three corruption mechanisms used in the final study.
 4. For a quick end-to-end smoke test, set `TABDDPM_EPOCHS = 2` before training and reduce the runner's levels, repetitions and generator list before execution. Do not compare smoke-test numbers with the final report.
 5. Set `RUN_FULL_EVALUATION = True` to run the selected sweep. Save the results CSVs, generated records and checkpoint directories outside the ephemeral runtime.
 6. Check `has_error` before interpreting comparisons. Re-run failed conditions after identifying the cause. The full sweep is computationally expensive; a GPU and sufficient runtime are recommended.
@@ -197,4 +201,4 @@ The upstream TabDDPM MIT copyright and license notice at the recorded reference 
 
 ## Attribution
 
-**CAP6614 Group 10 — University of Central Florida.** Thomas Kern, Leonardo Sandoval, Agnes Sithole, Scott Stone. Project: *Investigating Error Propagation of Synthetic Data Generation*. See the Contribution and division of responsibilities section for component-level attribution.
+**CAP6614 Group 10 — University of Central Florida.** Thomas Kern, Leonardo Sandoval, Agnes Sithole, Scott Stone. Project: *Investigating Error Propagation of Synthetic Data Generation*. Leonardo Sandoval implemented the standalone TabDDPM generator and integrated it into the group pipeline; the remaining pipeline components were developed collaboratively by the team.
