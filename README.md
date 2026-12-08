@@ -194,9 +194,6 @@ Cloning provides both required files automatically. If already cloned, skip the 
 
 ## Limitations
 
-- TabDDPM's `Diabetes_012` is modeled jointly, not generated conditional on a specified class.
-- Synthetic numerical outputs are not constrained to original integer/range rules; downstream validation is necessary if such constraints matter.
-- The runner's anomaly fraction depends on the clean reference distribution, Isolation Forest settings, and sample size; it is not equivalent to overall synthetic-data quality.
 - Training and sampling time increase substantially with the 1,000-step diffusion process and the number of experimental conditions.
 
 ## References and third-party notices
