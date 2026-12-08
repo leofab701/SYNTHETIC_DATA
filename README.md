@@ -9,11 +9,10 @@ This repository investigates how corruption in tabular training data affects the
 
 The project uses the **CDC Diabetes Health Indicators** dataset (UCI Machine Learning Repository, dataset ID `891`), derived from the 2015 Behavioral Risk Factor Surveillance System (BRFSS). The working table has **253,680 records and 22 columns**, including `Diabetes_012`. It contains **3 numerical features** (`BMI`, `MentHlth`, and `PhysHlth`) and **19 categorical features** under the project's feature-role convention.
 
-> **Scope:** These are survey-derived observations, not independently verified clinical diagnoses. Synthetic records should not be treated as actual patients or as medically validated observations.
 
 ## Research objectives
 
-1. Examine how training-data corruption affects the statistical behavior of generated tabular healthcare data.
+1. Examine how training-data corruption affects the statistical behavior of generated tabular  data.
 2. Implement mixed-type diffusion that handles continuous and categorical attributes separately.
 3. Compare TabDDPM against the original-data resampling baseline, CTGAN, TVAE, and selected variants configured in the team notebook.
 4. Measure the anomaly rate of generated records using an Isolation Forest fitted on clean reference data.
@@ -76,16 +75,6 @@ $$
 
 Training uses AdamW (default learning rate `0.001`, weight decay `0.0`, batch size `256`, seed `42`, and `100` epochs in the notebook). Synthetic data are drawn through stochastic reverse diffusion, then numerical columns are inverse-scaled and categorical columns inverse-encoded. **The generator deliberately does not clip, round, repair, or score synthetic outputs.** This preserves generated anomalies for downstream assessment.
 
-## Contribution and division of responsibilities
-
-The TabDDPM component was developed as the project's diffusion-based generation contribution (Leonardo's block in the team notebook). It provides:
-
-- A standalone PyTorch implementation of mixed Gaussian/multinomial diffusion and the denoising network.
-- A reusable `train_tab_ddpm_generator(dataset, ...)` interface that returns a callable `generate(num_rows)` function, compatible with the team's generator framework.
-- Dataset/schema/configuration-aware checkpoint directories, model and optimizer state persistence, RNG-state restoration for resumption, per-epoch loss logging, and optional synthetic CSV export.
-- Strict input checks and finite-value validation, rather than silently imputing or repairing corrupted records.
-
-The surrounding notebook separates **dataset loading and corruption injection (Thomas)**, **comparison generators and the Isolation Forest evaluator (Scott)**, and **experiment orchestration and results aggregation (Agnes)**. This work builds on the diffusion-model literature rather than claiming invention of TabDDPM. The code records upstream commit `b476257dd460b778ba09eb97f7a51d6490fa17f8` as a provenance/reference identifier, but runs as a standalone local implementation without cloning an upstream repository.
 
 ## Experimental design
 
@@ -107,19 +96,7 @@ The team notebook contains two explicitly distinguished experiment profiles. The
 
 The runner seeds Python's random generator with a string combining repetition, corruptor name and corruption level name, corrupts once, and supplies the same corrupted table to every generator. Original resampling uses NumPy's default_rng(4). TabDDPM training uses seed 42; the standalone sampler accepts an optional inference seed. The notebook does not explicitly seed every comparison model, so exact numerical repeatability across environments is not guaranteed.
 
-### Model configurations in the committed code
 
-| Generator | Settings |
-|---|---|
-| Original | Direct resampling without training |
-| CTGAN | 300 epochs; other library defaults |
-| Fast CTGAN | 2 epochs; embedding 32; generator/discriminator (32,32); batch 100; pac 10 |
-| TVAE | 300 epochs; embedding 128; compression/decompression (128,128) |
-| Fast TVAE | 2 epochs; embedding 32; compression/decompression (32,32) |
-| CopulaGAN | 500 epochs; enforce min/max; no rounding; other library defaults |
-| TabDDPM | 100 epochs; batch 256; AdamW lr 0.001, weight decay 0; 1,000 cosine steps; hidden layers (256,256); time embedding 128; dropout 0; sample batch 100; seed 42 |
-
-The notebook infers TabDDPM numerical feature roles from the input data unless explicitly supplied. The intended BRFSS roles are BMI, MentHlth, and PhysHlth as numerical, and the remaining 19 as categorical. The standalone example supplies these roles explicitly.
 
 ### Reported results
 
@@ -137,7 +114,6 @@ The final project report, *Investigating Error Propagation of Synthetic Data Gen
 
 The report finds no universal linear relationship between input corruption and output anomaly rate. Isolation Forest anomaly rates indicate distributional deviation, not directly verified error rates, clinical validity, or overall synthetic-data utility.
 
-**Reproducibility disclosure:** The report's abstract and Methodology describe 144 runs, whereas its Results and Conclusion describe 252. Its corruption labels and some hyperparameters also differ from the checked-in notebook (for example, CopulaGAN is 500 epochs in code). The table above transcribes the report, not a new execution or independently verified benchmark. No historical results CSVs, environment lockfile, or checkpoints are committed. The optional profile enables a comparable sweep but does not guarantee reproduction of the reported values.
 
 ### Expected output files
 
@@ -161,7 +137,7 @@ cd SYNTHETIC_DATA
 python -m pip install -r requirements.txt
 ```
 
-The dependency manifest lists the direct packages required by the code. Exact original package versions were not captured; this is not a tested lockfile. Record the resolved versions (for example, with `python -m pip freeze`) and hardware for new runs. The full notebook uses Colab-provided helpers; standalone training does not require Google Colab.
+The dependency manifest lists the direct packages required by the code. E
 
 **Mandatory Google Colab prerequisite:** Before running `CAP6614_Project_Group10_FV.ipynb`, download [tabddpm_generator.py](https://github.com/leofab701/SYNTHETIC_DATA/blob/main/tabddpm_generator.py) from this repository and upload it to the Colab runtime's working directory (normally `/content/`). Opening the notebook alone does not make this Python module available. Alternatively, clone the complete repository and change into its directory as described below. The module must be available before executing the Leonardo Block. Re-upload it after a runtime reset if necessary.
 
@@ -169,50 +145,10 @@ The dependency manifest lists the direct packages required by the code. Exact or
 
 **Pretrained models and checkpoints:** No pretrained model is required. All learned generators train from the supplied data. TabDDPM creates its own dataset/schema/configuration-specific checkpoints and resumes from compatible local checkpoints when available. Start with an empty checkpoint directory for fresh training. No historical checkpoint is included.
 
-### A. Standalone TabDDPM example
-
-In Colab or a Python environment with the repository files available:
-
-```bash
-pip install torch numpy pandas scikit-learn ucimlrepo
-```
-
-```python
-import pandas as pd
-from ucimlrepo import fetch_ucirepo
-from tabddpm_generator import train_tab_ddpm_generator
-
-source = fetch_ucirepo(id=891)
-df = pd.concat([source.data.targets, source.data.features], axis=1)
-
-# Use a smaller sample for an initial smoke test if desired.
-train_df = df.sample(n=1000, random_state=42)
-
-# Use a new checkpoint directory for each dataset/configuration.
-generate = train_tab_ddpm_generator(
-    train_df,
-    numerical_columns=("BMI", "MentHlth", "PhysHlth"),
-    epochs=2,                # Smoke test only; not the 100-epoch experiment
-    batch_size=256,
-    timesteps=1000,
-    seed=42,
-    checkpoint_root="./tabddpm_runs",
-)
-
-synthetic = generate(100, seed=42, output_csv="./synthetic_smoke_test.csv")
-print(synthetic.shape)
-print(synthetic.head())
-```
-
-For the project training configuration, change `epochs=2` to `epochs=100`, subject to available hardware and runtime. The input to the generator can be a corrupted DataFrame prepared upstream; corruption is intentionally outside this module. Checkpoints and training-loss CSV files are written under the selected checkpoint root.
 
 > **Checkpoint safety:** Only resume from checkpoint files you trust; PyTorch checkpoint deserialization may execute unsafe pickle content.
 
-### B. Full group notebook (main experiments)
 
-In Google Colab, select a GPU runtime and open `CAP6614_Project_Group10_FV.ipynb`.
-
-**Important: Upload `tabddpm_generator.py` before running the notebook.** The notebook imports this standalone module; without it, the Leonardo Block cannot run.
 
 #### Option 1 — Manual upload
 
